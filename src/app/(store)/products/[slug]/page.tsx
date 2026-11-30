@@ -5,14 +5,18 @@ import {
   ChevronDown,
   ChevronRight,
   CreditCard,
+  Pencil,
   ShieldCheck,
   Sparkles,
   Star,
   Truck,
 } from "lucide-react";
+import { DeleteProductButton } from "@/components/admin/delete-product-button";
 import { AddToCartForm } from "@/components/storefront/add-to-cart-form";
 import { ProductCard } from "@/components/storefront/product-card";
 import { ProductGallery } from "@/components/storefront/product-gallery";
+import { getSessionUser } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/permissions";
 import { formatNgn } from "@/lib/currency";
 import { getOrCreateCartId } from "@/lib/cart";
 import { prisma } from "@/lib/db";
@@ -106,10 +110,16 @@ export default async function ProductPage({ params }: PageProps<"/products/[slug
     initialCartQuantity = 0;
   }
 
-  const related = await getRelatedProducts(
-    product.id,
-    product.categories.map((c) => c.categoryId),
-    4,
+  const [related, sessionUser] = await Promise.all([
+    getRelatedProducts(
+      product.id,
+      product.categories.map((c) => c.categoryId),
+      4,
+    ),
+    getSessionUser(),
+  ]);
+  const canManageProducts = Boolean(
+    sessionUser && hasPermission(sessionUser.role, "products:write"),
   );
 
   const enquiryHref = whatsappLink(
@@ -192,6 +202,26 @@ export default async function ProductPage({ params }: PageProps<"/products/[slug
           <h1 className="mt-2 font-display text-3xl font-medium leading-[1.15] tracking-tight text-foreground sm:text-4xl">
             {product.name}
           </h1>
+
+          {canManageProducts ? (
+            <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-[#e8e2d7] bg-[#faf8f5] px-3 py-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#816b4d]">
+                Admin
+              </span>
+              <Link
+                href={`/admin/products?edit=${product.id}`}
+                className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-[#1a1a18] hover:bg-[#f0ebe3]"
+              >
+                <Pencil className="h-3 w-3" aria-hidden />
+                Edit product
+              </Link>
+              <DeleteProductButton
+                productId={product.id}
+                productName={product.name}
+                redirectTo="/"
+              />
+            </div>
+          ) : null}
 
           {avgRating != null ? (
             <a

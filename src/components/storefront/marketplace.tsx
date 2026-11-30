@@ -7,6 +7,8 @@ import { FashionRackIllustration } from "@/components/storefront/illustrations";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { BRAND } from "@/lib/brand";
+import { getSessionUser } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/permissions";
 import {
   PRODUCT_CONDITIONS,
   getActiveCategories,
@@ -82,7 +84,7 @@ export async function Marketplace({
   const maxPrice = nonNegative(first(searchParams.maxPrice));
   const page = Math.max(1, Math.floor(Number(first(searchParams.page) ?? "1")) || 1);
 
-  const [categories, facets, result] = await Promise.all([
+  const [categories, facets, result, sessionUser] = await Promise.all([
     getActiveCategories(),
     getShopFacets(),
     getShopProducts({
@@ -99,7 +101,12 @@ export async function Marketplace({
       page,
       pageSize,
     }),
+    getSessionUser(),
   ]);
+
+  const canManageProducts = Boolean(
+    sessionUser && hasPermission(sessionUser.role, "products:write"),
+  );
 
   const activeCategory = categories.find((c) => c.slug === category);
   const advancedActive = Boolean(
@@ -438,7 +445,7 @@ export async function Marketplace({
         <ul className="grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 md:grid-cols-3 lg:grid-cols-4">
           {result.products.map((product) => (
             <li key={product.id}>
-              <ProductCard product={product} />
+              <ProductCard product={product} isAdmin={canManageProducts} />
             </li>
           ))}
         </ul>

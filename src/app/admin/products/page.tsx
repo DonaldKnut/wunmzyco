@@ -1,4 +1,6 @@
 import Link from "next/link";
+import type { Prisma, ProductStatus } from "@prisma/client";
+import { Search, X } from "lucide-react";
 import { requirePermission } from "@/lib/admin/auth";
 import { formatProductStatus } from "@/lib/admin/labels";
 import { prisma } from "@/lib/db";
@@ -9,19 +11,53 @@ import { ProductFormModal } from "@/components/admin/product-form-modal";
 import { ProductStatusButton } from "@/components/admin/product-status-button";
 import {
   Badge,
+  Button,
   DataTable,
   EmptyState,
+  Input,
   PageHeader,
+  Select,
   Td,
   Th,
 } from "@/components/admin/ui";
 
-export default async function AdminProductsPage() {
-  const user = await requirePermission("products:read");
+const STATUSES = new Set<ProductStatus>(["PUBLISHED", "DRAFT", "ARCHIVED"]);
+
+function firstParam(v: string | string[] | undefined): string {
+  return (Array.isArray(v) ? v[0] : v)?.trim() ?? "";
+}
+
+export default async function AdminProductsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const [user, sp] = await Promise.all([
+    requirePermission("products:read"),
+    searchParams,
+  ]);
   const canWrite = hasPermission(user.role, "products:write");
+
+  const q = firstParam(sp.q).slice(0, 120);
+  const statusRaw = firstParam(sp.status).toUpperCase();
+  const status = STATUSES.has(statusRaw as ProductStatus)
+    ? (statusRaw as ProductStatus)
+    : undefined;
+  const editId = firstParam(sp.edit) || undefined;
+
+  const where: Prisma.ProductWhereInput = {};
+  if (status) where.status = status;
+  if (q) {
+    where.OR = [
+      { name: { contains: q, mode: "insensitive" } },
+      { sku: { contains: q, mode: "insensitive" } },
+      { description: { contains: q, mode: "insensitive" } },
+    ];
+  }
 
   const [products, categories] = await Promise.all([
     prisma.product.findMany({
+      where,
       orderBy: { updatedAt: "desc" },
       take: 200,
       include: {
@@ -34,6 +70,8 @@ export default async function AdminProductsPage() {
     }),
   ]);
 
+  const hasFilters = Boolean(q || status);
+
   return (
     <>
       <PageHeader
@@ -43,11 +81,55 @@ export default async function AdminProductsPage() {
         actions={canWrite ? <ProductFormModal categories={categories} /> : undefined}
       />
 
+      <form
+        method="GET"
+        action="/admin/products"
+        className="mb-5 flex flex-wrap items-center gap-2 rounded-xl border border-[#e8e2d7] bg-white p-3 shadow-xs"
+      >
+        <div className="relative min-w-[200px] flex-1">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7a776f]"
+            aria-hidden
+          />
+          <Input
+            name="q"
+            defaultValue={q}
+            placeholder="Search by cloth name, SKU, or description…"
+            className="pl-9"
+          />
+        </div>
+        <Select
+          name="status"
+          defaultValue={status ?? ""}
+          className="w-full sm:w-40"
+          aria-label="Filter by status"
+        >
+          <option value="">All statuses</option>
+          <option value="PUBLISHED">Published</option>
+          <option value="DRAFT">Draft</option>
+          <option value="ARCHIVED">Archived</option>
+        </Select>
+        <Button type="submit">Search</Button>
+        {hasFilters ? (
+          <Link
+            href="/admin/products"
+            className="inline-flex h-9 items-center gap-1 rounded-md px-3 text-xs font-medium text-[#6f2424] hover:bg-[#fdf6f6]"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden />
+            Clear
+          </Link>
+        ) : null}
+      </form>
+
       {products.length === 0 ? (
         <EmptyState
           icon="packages"
-          title="No products yet"
-          description="Create your first product to start selling. Publish it (and optionally feature it) to show on the homepage."
+          title={hasFilters ? "No matching products" : "No products yet"}
+          description={
+            hasFilters
+              ? `Nothing matched “${q || status}”. Try another name or SKU, or clear the search.`
+              : "Create your first product to start selling. Publish it (and optionally feature it) to show on the homepage."
+          }
         />
       ) : (
         <DataTable>
@@ -96,6 +178,7 @@ export default async function AdminProductsPage() {
                           mode="edit"
                           categories={categories}
                           product={p}
+                          defaultOpen={editId === p.id}
                         />
                         {p.status !== "PUBLISHED" ? (
                           <ProductStatusButton productId={p.id} status="PUBLISHED" />
