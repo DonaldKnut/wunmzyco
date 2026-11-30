@@ -204,6 +204,7 @@ export async function createProduct(formData: FormData): Promise<ActionResult<{ 
       entityId: product.id,
     });
     revalidatePath("/admin/products");
+    revalidatePath("/admin/featured");
     revalidateStorefront({ productSlug: product.slug });
     return actionOk({ id: product.id });
   } catch (e) {
@@ -276,6 +277,7 @@ export async function updateProduct(
       entityId: productId,
     });
     revalidatePath("/admin/products");
+    revalidatePath("/admin/featured");
     revalidateStorefront({ productSlug: slug });
     return actionOk();
   } catch (e) {
@@ -311,6 +313,7 @@ export async function setProductStatus(
       entityId: productId,
     });
     revalidatePath("/admin/products");
+    revalidatePath("/admin/featured");
     revalidateStorefront({ productSlug: product.slug });
     return actionOk();
   } catch (e) {
@@ -318,6 +321,36 @@ export async function setProductStatus(
       return actionError("You do not have permission.");
     }
     return actionError("Failed to update status.");
+  }
+}
+
+export async function setProductFeatured(
+  productId: string,
+  isFeatured: boolean,
+): Promise<ActionResult> {
+  try {
+    const user = await actionRequirePermission("products:write");
+    const product = await prisma.product.update({
+      where: { id: productId },
+      data: { isFeatured },
+      select: { slug: true, name: true },
+    });
+    await writeAuditLog({
+      actorId: user.id,
+      action: isFeatured ? "product.featured.on" : "product.featured.off",
+      entityType: "Product",
+      entityId: productId,
+      metadata: { name: product.name },
+    });
+    revalidatePath("/admin/products");
+    revalidatePath("/admin/featured");
+    revalidateStorefront({ productSlug: product.slug });
+    return actionOk();
+  } catch (e) {
+    if (e instanceof Error && e.message === "FORBIDDEN") {
+      return actionError("You do not have permission.");
+    }
+    return actionError("Failed to update featured status.");
   }
 }
 
@@ -344,6 +377,7 @@ export async function deleteProduct(productId: string): Promise<ActionResult> {
       metadata: { name: existing.name },
     });
     revalidatePath("/admin/products");
+    revalidatePath("/admin/featured");
     revalidateStorefront({ productSlug: existing.slug });
     return actionOk();
   } catch (e) {

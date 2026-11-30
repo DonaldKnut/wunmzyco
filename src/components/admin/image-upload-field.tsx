@@ -4,6 +4,7 @@ import * as React from "react";
 import { Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import type { UploadFolder } from "@/lib/storage";
+import { IMAGE_FILE_ACCEPT } from "@/lib/storage/allowed-images";
 import { cn } from "@/lib/utils";
 
 /**
@@ -83,7 +84,7 @@ export function ImageUploadField({
           {uploading ? "Uploading…" : url ? "Replace image" : "Upload image"}
           <input
             type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif"
+            accept={IMAGE_FILE_ACCEPT}
             className="sr-only"
             disabled={disabled || uploading}
             onChange={(e) => {

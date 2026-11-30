@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { ShoppingBag, Check, Sparkles, MessageCircle } from "lucide-react";
+import { ShoppingBag, Check, Sparkles, MessageCircle, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -15,20 +16,24 @@ import { formatNgn } from "@/lib/currency";
 import { effectiveUnitPrice, type ProductListItem } from "@/lib/store/products";
 import { ProductCardImageSlider } from "@/components/storefront/product-card-image-slider";
 import { useStorefrontUi } from "@/components/providers/storefront-ui-provider";
+import { deleteProduct } from "@/server/actions/products";
 import { cn } from "@/lib/utils";
 
 type ProductCardProps = {
   product: ProductListItem;
   className?: string;
+  isAdmin?: boolean;
 };
 
-export function ProductCard({ product, className }: ProductCardProps) {
+export function ProductCard({ product, className, isAdmin = false }: ProductCardProps) {
+  const router = useRouter();
   const price = effectiveUnitPrice(product);
   const onSale =
     product.salePriceKobo != null && product.salePriceKobo < product.priceKobo;
   const soldOut = product.stock <= 0;
   const { openCart, bumpCart } = useStorefrontUi();
   const [pending, startTransition] = useTransition();
+  const [deleting, startDelete] = useTransition();
   const [added, setAdded] = useState(false);
 
   const gallery =
@@ -174,6 +179,46 @@ export function ProductCard({ product, className }: ProductCardProps) {
             <span className="hidden sm:inline">Ask on WhatsApp</span>
           </button>
         </div>
+
+        {isAdmin ? (
+          <div className="flex items-center gap-1.5 border-t border-border/60 pt-2">
+            <Link
+              href={`/admin/products?edit=${product.id}`}
+              className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-md border border-[#d8d3c8] bg-[#faf8f5] px-2 text-[11px] font-medium text-[#1a1a18] hover:bg-[#f0ebe3]"
+              title="Edit product in dashboard"
+            >
+              <Pencil className="h-3 w-3" aria-hidden />
+              Edit
+            </Link>
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={() => {
+                if (
+                  !window.confirm(
+                    `Delete “${product.name}” permanently? This cannot be undone.`,
+                  )
+                ) {
+                  return;
+                }
+                startDelete(async () => {
+                  const res = await deleteProduct(product.id);
+                  if (res.ok) {
+                    toast.success("Product deleted");
+                    router.refresh();
+                  } else {
+                    toast.error(res.error);
+                  }
+                });
+              }}
+              className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-md border border-[#e4c9c9] bg-[#fdf6f6] px-2 text-[11px] font-medium text-[#6f2424] hover:bg-[#f8eaea] disabled:opacity-50"
+              title="Delete product"
+            >
+              <Trash2 className="h-3 w-3" aria-hidden />
+              {deleting ? "Deleting…" : "Delete"}
+            </button>
+          </div>
+        ) : null}
       </div>
     </article>
   );

@@ -744,6 +744,22 @@ model HomepageSlide {
   @@index([isActive, sortOrder])
 }
 
+/** Image-forward advert carousel in the homepage adverts section (Admin → Homepage). */
+model HomepageAdvertSlide {
+  id        String   @id @default(cuid())
+  title     String   @default("")
+  subtitle  String   @default("")
+  href      String   @default("/shop")
+  imageUrl  String
+  imageAlt  String?
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive, sortOrder])
+}
+
 model AuditLog {
   id         String   @id @default(cuid())
   actorId    String?

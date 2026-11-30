@@ -71,3 +71,31 @@ export async function getHomepageSlides(): Promise<HomepageSlideView[]> {
     return FALLBACK_SLIDES;
   }
 }
+
+export type HomepageAdvertSlideView = {
+  id: string;
+  title: string;
+  subtitle: string;
+  href: string;
+  imageUrl: string;
+  imageAlt: string | null;
+};
+
+export async function getHomepageAdvertSlides(): Promise<HomepageAdvertSlideView[]> {
+  try {
+    const rows = await prisma.homepageAdvertSlide.findMany({
+      where: { isActive: true },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      title: r.title,
+      subtitle: r.subtitle,
+      href: r.href,
+      imageUrl: r.imageUrl,
+      imageAlt: r.imageAlt,
+    }));
+  } catch {
+    return [];
+  }
+}

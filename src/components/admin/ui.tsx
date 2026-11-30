@@ -33,6 +33,7 @@ export type AdminPageIcon =
   | "warehouse"
   | "settings"
   | "homepage"
+  | "featured"
   | "inbox";
 
 const PAGE_ICONS: Record<AdminPageIcon, LucideIcon> = {
@@ -45,6 +46,7 @@ const PAGE_ICONS: Record<AdminPageIcon, LucideIcon> = {
   warehouse: Warehouse,
   settings: Settings,
   homepage: PanelsTopLeft,
+  featured: Sparkles,
   inbox: Inbox,
 };
 

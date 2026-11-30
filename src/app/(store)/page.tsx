@@ -2,16 +2,20 @@ import { Sparkles } from "lucide-react";
 import { HomeHeroSlider } from "@/components/storefront/home-hero-slider";
 import { HomeManifesto } from "@/components/storefront/home-manifesto";
 import { HomeAdverts } from "@/components/storefront/home-adverts";
+import { HomeFeaturedProducts } from "@/components/storefront/home-featured-products";
 import { Marketplace } from "@/components/storefront/marketplace";
 import { NewsletterForm } from "@/components/storefront/newsletter-form";
 import { getStoreSettings } from "@/lib/store/settings";
-import { getHomepageSlides } from "@/lib/store/homepage";
+import { getHomepageAdvertSlides, getHomepageSlides } from "@/lib/store/homepage";
+import { getFeaturedProducts } from "@/lib/store/products";
 
 export default async function HomePage({ searchParams }: PageProps<"/">) {
-  const [sp, settings, slides] = await Promise.all([
+  const [sp, settings, slides, advertSlides, featured] = await Promise.all([
     searchParams,
     getStoreSettings(),
     getHomepageSlides(),
+    getHomepageAdvertSlides(),
+    getFeaturedProducts(5),
   ]);
 
   return (
@@ -39,8 +43,10 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         />
       </div>
 
+      <HomeFeaturedProducts products={featured} />
+
       <HomeManifesto />
-      <HomeAdverts />
+      <HomeAdverts slides={advertSlides} />
 
       <section id="newsletter" className="border-t border-border/80 bg-secondary/40 py-16">
         <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">

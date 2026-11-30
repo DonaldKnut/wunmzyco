@@ -26,14 +26,16 @@ export function ProductFormModal({
   product,
   mode = "create",
   trigger,
+  defaultOpen = false,
 }: {
   categories: Category[];
   product?: ProductWithCats;
   mode?: "create" | "edit";
   /** Optional custom trigger (e.g. overview “Add Product” button). */
   trigger?: React.ReactNode;
+  defaultOpen?: boolean;
 }) {
-  const [open, setOpen] = React.useState(false);
+  const [open, setOpen] = React.useState(defaultOpen);
   const isEdit = mode === "edit" && product;
 
   const defaultTrigger = isEdit ? (

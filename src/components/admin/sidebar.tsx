@@ -69,6 +69,7 @@ export function AdminSidebar({
     if (href === "/admin") return "nav-overview";
     if (href === "/admin/products") return "nav-products";
     if (href === "/admin/homepage") return "nav-homepage";
+    if (href === "/admin/featured") return "nav-featured";
     if (href === "/admin/orders") return "nav-orders";
     if (href === "/admin/settings") return "nav-settings";
     return undefined;

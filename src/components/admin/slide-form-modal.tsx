@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button, Field, Input, Textarea } from "@/components/admin/ui";
 import { upsertHomepageSlide } from "@/server/actions/homepage";
+import { IMAGE_FILE_ACCEPT } from "@/lib/storage/allowed-images";
 import { cn } from "@/lib/utils";
 
 export type SlideFormValues = {
@@ -164,7 +165,7 @@ export function SlideFormModal({
                 {uploading ? "Uploading…" : "Upload image"}
                 <input
                   type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  accept={IMAGE_FILE_ACCEPT}
                   className="sr-only"
                   disabled={uploading || pending}
                   onChange={(e) => {

@@ -6,6 +6,11 @@ import type { Category, Product, ProductImage, ProductStatus } from "@prisma/cli
 import { ImagePlus, Star, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { koboToNaira } from "@/lib/currency";
+import {
+  IMAGE_FILE_ACCEPT,
+  IMAGE_FORMATS_LABEL,
+  isLikelyImageFile,
+} from "@/lib/storage/allowed-images";
 import { createProduct, updateProduct } from "@/server/actions/products";
 import { Button, Field, FieldHelp, Input, Select, Textarea } from "@/components/admin/ui";
 
@@ -48,9 +53,9 @@ export function ProductForm({
   const isEdit = Boolean(product);
 
   async function onUploadFiles(fileList: FileList | File[]) {
-    const incoming = Array.from(fileList).filter((f) => f.type.startsWith("image/"));
+    const incoming = Array.from(fileList).filter(isLikelyImageFile);
     if (!incoming.length) {
-      toast.error("Please choose image files (JPEG, PNG, WebP, or GIF).");
+      toast.error(`Please choose image files (${IMAGE_FORMATS_LABEL}).`);
       return;
     }
 
@@ -351,7 +356,7 @@ export function ProductForm({
                   : "Upload photos"}
               <input
                 type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
+                accept={IMAGE_FILE_ACCEPT}
                 multiple
                 className="sr-only"
                 disabled={uploading || pending || images.length >= 12}

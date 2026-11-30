@@ -1,8 +1,11 @@
 import { createHash } from "crypto";
 import { getEnv } from "@/lib/env";
-
-const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
-const MAX_BYTES = 5 * 1024 * 1024;
+import {
+  ALLOWED_IMAGE_MIME_TYPES,
+  IMAGE_FORMATS_LABEL,
+  MAX_IMAGE_BYTES,
+  normalizeImageMime,
+} from "@/lib/storage/allowed-images";
 
 export type UploadedImage = {
   url: string;
@@ -16,6 +19,33 @@ export type UploadFolder =
   | "collections"
   | "branding"
   | "misc";
+
+function asciiEquals(bytes: Uint8Array, offset: number, text: string): boolean {
+  if (bytes.length < offset + text.length) return false;
+  for (let i = 0; i < text.length; i++) {
+    if (bytes[offset + i] !== text.charCodeAt(i)) return false;
+  }
+  return true;
+}
+
+/** ISO BMFF `ftyp` brand at bytes 8–11 (AVIF / HEIC family). */
+function ftypBrand(bytes: Uint8Array): string | null {
+  if (bytes.length < 12 || !asciiEquals(bytes, 4, "ftyp")) return null;
+  return String.fromCharCode(bytes[8]!, bytes[9]!, bytes[10]!, bytes[11]!);
+}
+
+const HEIF_BRANDS = new Set([
+  "heic",
+  "heix",
+  "hevc",
+  "hevx",
+  "heim",
+  "heis",
+  "hevm",
+  "hevs",
+  "mif1",
+  "msf1",
+]);
 
 /** Magic-byte sniffing — MIME from the browser alone is not trusted. */
 function sniffImageMime(bytes: Uint8Array): string | null {
@@ -53,12 +83,29 @@ function sniffImageMime(bytes: Uint8Array): string | null {
   ) {
     return "image/webp";
   }
+  if (bytes.length >= 2 && bytes[0] === 0x42 && bytes[1] === 0x4d) {
+    return "image/bmp";
+  }
+  if (
+    bytes.length >= 4 &&
+    ((bytes[0] === 0x49 && bytes[1] === 0x49 && bytes[2] === 0x2a && bytes[3] === 0x00) ||
+      (bytes[0] === 0x4d && bytes[1] === 0x4d && bytes[2] === 0x00 && bytes[3] === 0x2a))
+  ) {
+    return "image/tiff";
+  }
+
+  const brand = ftypBrand(bytes);
+  if (brand === "avif" || brand === "avis") return "image/avif";
+  if (brand && HEIF_BRANDS.has(brand)) {
+    return brand.startsWith("hei") ? "image/heic" : "image/heif";
+  }
+
   return null;
 }
 
 async function assertImage(file: File) {
-  if (file.size > MAX_BYTES) {
-    throw new Error("Image must be 5MB or smaller");
+  if (file.size > MAX_IMAGE_BYTES) {
+    throw new Error("Image must be 10MB or smaller");
   }
   if (file.size === 0) {
     throw new Error("Image file is empty");
@@ -66,12 +113,18 @@ async function assertImage(file: File) {
 
   const buffer = new Uint8Array(await file.slice(0, 16).arrayBuffer());
   const sniffed = sniffImageMime(buffer);
-  if (!sniffed || !ALLOWED_TYPES.has(sniffed)) {
-    throw new Error("Only JPEG, PNG, WebP, and GIF images are allowed");
+  if (!sniffed || !ALLOWED_IMAGE_MIME_TYPES.has(sniffed)) {
+    throw new Error(`Only ${IMAGE_FORMATS_LABEL} images are allowed`);
   }
+
   // Declared type may be empty/wrong — sniff wins; reject polyglot mismatch when declared
-  if (file.type && ALLOWED_TYPES.has(file.type) && file.type !== sniffed) {
-    throw new Error("File content does not match the declared image type");
+  const declared = file.type ? normalizeImageMime(file.type) : "";
+  if (declared && ALLOWED_IMAGE_MIME_TYPES.has(declared) && declared !== sniffed) {
+    // HEIC/HEIF brands are interchangeable enough that browsers disagree.
+    const heifFamily = new Set(["image/heic", "image/heif"]);
+    if (!(heifFamily.has(declared) && heifFamily.has(sniffed))) {
+      throw new Error("File content does not match the declared image type");
+    }
   }
 }
 
