@@ -121,11 +121,15 @@ export async function searchProducts(query: string, limit = 24): Promise<Product
 export async function getProductsByCategorySlug(
   slug: string,
   limit = 48,
-): Promise<{ category: { name: string; description: string | null } | null; products: ProductListItem[] }> {
+): Promise<{
+  category: { id: string; name: string; description: string | null } | null;
+  products: ProductListItem[];
+}> {
   try {
     const category = await prisma.category.findFirst({
       where: { slug, isActive: true },
       select: {
+        id: true,
         name: true,
         description: true,
         products: {
@@ -140,7 +144,7 @@ export async function getProductsByCategorySlug(
     });
     if (!category) return { category: null, products: [] };
     return {
-      category: { name: category.name, description: category.description },
+      category: { id: category.id, name: category.name, description: category.description },
       products: category.products.map((p) => mapListItem(p.product)),
     };
   } catch {

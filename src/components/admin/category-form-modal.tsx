@@ -23,13 +23,15 @@ export function CategoryFormModal({
   products,
   selectedProductIds = [],
   mode = "create",
+  defaultOpen = false,
 }: {
   category?: Category;
   products: ProductOption[];
   selectedProductIds?: string[];
   mode?: "create" | "edit";
+  defaultOpen?: boolean;
 }) {
-  const [open, setOpen] = React.useState(false);
+  const [open, setOpen] = React.useState(defaultOpen);
   const isEdit = mode === "edit" && category;
 
   const trigger = isEdit ? (

@@ -195,6 +195,34 @@ export async function setCategoryActive(
   }
 }
 
+export async function deleteCategory(categoryId: string): Promise<ActionResult> {
+  try {
+    const user = await actionRequirePermission("products:write");
+    const existing = await prisma.category.findUnique({
+      where: { id: categoryId },
+      select: { id: true, name: true, slug: true },
+    });
+    if (!existing) return actionError("Category not found.");
+
+    await prisma.category.delete({ where: { id: categoryId } });
+
+    await writeAuditLog({
+      actorId: user.id,
+      action: "category.delete",
+      entityType: "Category",
+      entityId: categoryId,
+      metadata: { name: existing.name },
+    });
+    revalidateCategoryPaths(existing.slug);
+    return actionOk();
+  } catch (e) {
+    if (e instanceof Error && e.message === "FORBIDDEN") {
+      return actionError("You do not have permission.");
+    }
+    return actionError("Could not delete category.");
+  }
+}
+
 /** One-shot repair for categories saved with an empty slug (blocked further creates). */
 export async function repairCategorySlugs(): Promise<ActionResult<{ fixed: number }>> {
   try {
